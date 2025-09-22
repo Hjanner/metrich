@@ -38,12 +38,13 @@
           <input id="query-input" name="query" type="text" inputmode="text" placeholder="Ej. ¿Cuál fue el post con más alcance en la última semana?" aria-describedby="query-help" required />
           <button id="query-submit" type="submit" class="btn primary" aria-label="Enviar consulta">Consultar</button>
         </form>
-        <p id="query-help" class="help">Usa lenguaje natural para preguntar sobre alcance, likes, comentarios, engagement, fechas y tipos de contenido.</p>
+        <p id="query-help" class="help">Usa lenguaje natural para preguntar sobre alcance, likes, comentarios, engagement, fechas, tipos de contenido y datos demográficos.</p>
 
         <div class="suggestions" aria-label="Sugerencias de consultas">
           <button class="chip" data-suggest="¿Cuál fue el post con más alcance en la última semana?">Post con más alcance (7d)</button>
           <button class="chip" data-suggest="Dame el promedio de likes por tipo de contenido en septiembre.">Promedio de likes por tipo (septiembre)</button>
           <button class="chip" data-suggest="Muéstrame el engagement total de los reels del mes pasado.">Engagement total reels (último mes)</button>
+          <button class="chip" data-suggest="¿Cómo se distribuye mi audiencia por edad y género?">Datos demográficos</button>
         </div>
       </div>
     </section>
@@ -52,6 +53,41 @@
     <section id="status" class="status" aria-live="polite" aria-atomic="true">
       <div class="status-msg" id="status-msg" hidden></div>
       <progress id="loading-bar" class="loading" value="0" max="100" hidden>cargando…</progress>
+    </section>
+
+    <!-- Response Message Card (ChatBot Style) -->
+    <section class="card" id="response-card" aria-labelledby="response-title" hidden>
+      <header class="card-header">
+        <h2 id="response-title">Respuesta del análisis</h2>
+        <button class="btn subtle" id="toggle-response" title="Minimizar/Expandir">Minimizar</button>
+      </header>
+      <div class="card-body">
+        <div class="response-content">
+          <div class="message-bubble ai-response" id="response-message">
+            <p>Aquí aparecerá la respuesta detallada del análisis...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Future: Image Response Container -->
+    <section class="card" id="image-response-card" aria-labelledby="image-title" hidden>
+      <header class="card-header">
+        <h2 id="image-title">Gráficos generados</h2>
+        <div class="card-actions">
+          <button class="btn subtle" title="Descargar imagen">📥</button>
+          <button class="btn subtle" id="toggle-images" title="Minimizar/Expandir">Minimizar</button>
+        </div>
+      </header>
+      <div class="card-body">
+        <div class="image-container" id="generated-images">
+          <div class="image-placeholder">
+            <span class="placeholder-icon">🖼️</span>
+            <p>Funcionalidad de imágenes generadas - Próximamente</p>
+            <small>Aquí se mostrarán gráficos e imágenes generadas por el asistente</small>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- Debug Webhook Panel -->
@@ -99,6 +135,14 @@
         </header>
         <div class="card-body">
           <canvas id="chart-evolucion" height="220" aria-label="Gráfico de líneas con evolución temporal"></canvas>
+        </div>
+      </article>
+      <article class="card" id="demographics-chart-card" hidden>
+        <header class="card-header">
+          <h3>Distribución demográfica</h3>
+        </header>
+        <div class="card-body">
+          <canvas id="chart-demograficos" height="220" aria-label="Gráfico de barras con distribución por edad y género"></canvas>
         </div>
       </article>
     </section>
@@ -155,6 +199,32 @@
                   <th scope="col">Engagement</th>
                   <th scope="col">Link</th>
                   <th scope="col">ID</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <!-- Nueva tabla para datos demográficos -->
+      <article class="card" id="demographics-table-card" hidden>
+        <header class="card-header">
+          <h3>Datos demográficos de audiencia</h3>
+        </header>
+        <div class="card-body">
+          <div class="table-wrap" tabindex="0">
+            <table class="data" id="table-demograficos" aria-describedby="demograficos-caption">
+              <caption id="demograficos-caption">Distribución de audiencia por edad y género</caption>
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Rango de Edad</th>
+                  <th scope="col">Masculino</th>
+                  <th scope="col">Femenino</th>
+                  <th scope="col">No especificado</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">% del Total</th>
                 </tr>
               </thead>
               <tbody></tbody>

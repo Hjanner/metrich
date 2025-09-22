@@ -1,5 +1,5 @@
-// MetricH - app.js
-// Frontend logic: query webhook, render KPIs, charts, tables, and history
+// MetricH - app.js ACTUALIZADO
+// Frontend logic: query webhook, render KPIs, charts, tables, demographics, and history
 
 // const WEBHOOK_URL = "https://hahernan.app.n8n.cloud/webhook/metrich-produccion";
 const WEBHOOK_URL = "https://hahernan.app.n8n.cloud/webhook-test/metrich-produccion";
@@ -22,6 +22,16 @@ const els = {
   submit: document.getElementById('query-submit'),
   status: document.getElementById('status-msg'),
   loading: document.getElementById('loading-bar'),
+  
+  // Response cards
+  responseCard: document.getElementById('response-card'),
+  responseMessage: document.getElementById('response-message'),
+  toggleResponse: document.getElementById('toggle-response'),
+  
+  // Image response (future)
+  imageCard: document.getElementById('image-response-card'),
+  toggleImages: document.getElementById('toggle-images'),
+  
   kpis: document.getElementById('kpi-cards'),
   kpi: {
     alcance: document.getElementById('kpi-alcance'),
@@ -30,9 +40,14 @@ const els = {
     engagement: document.getElementById('kpi-engagement')
   },
   chartsSection: document.getElementById('charts-section'),
+  demographicsChartCard: document.getElementById('demographics-chart-card'),
   tablesSection: document.getElementById('tables-section'),
+  demographicsTableCard: document.getElementById('demographics-table-card'),
+  
   tResumen: document.querySelector('#table-resumen tbody'),
   tDetalle: document.querySelector('#table-detalle tbody'),
+  tDemograficos: document.querySelector('#table-demograficos tbody'),
+  
   historyList: document.getElementById('history-list'),
   clearHistory: document.getElementById('clear-history'),
   debugCard: document.getElementById('debug-card'),
@@ -42,7 +57,11 @@ const els = {
 };
 
 // State
-let charts = { alcanceTipo: null, evolucion: null };
+let charts = { 
+  alcanceTipo: null, 
+  evolucion: null, 
+  demograficos: null 
+};
 let history = [];
 
 function setStatus(message, kind = 'ok') {
@@ -56,6 +75,61 @@ function setLoading(isLoading) {
   if (!els.loading) return;
   els.loading.hidden = !isLoading;
   els.submit.disabled = isLoading;
+}
+
+// Response message handler
+function showResponseMessage(payload, query) {
+  if (!els.responseCard || !els.responseMessage) return;
+  
+  let message = '';
+  
+  // Check for direct text message
+  if (payload.message) {
+    message = payload.message;
+  } else {
+    // Generate summary message based on data
+    const resumen = toArray(payload?.resumen_tipo);
+    const detalle = toArray(payload?.post_detalle);
+    const demograficos = toArray(payload?.datos_demograficos);
+    
+    if (demograficos.length > 0) {
+      const totalAudiencia = demograficos.reduce((sum, item) => sum + num(item.total), 0);
+      const edadPrincipal = demograficos.reduce((max, item) => 
+        num(item.total) > num(max.total) ? item : max
+      );
+      message += `📊 **Datos demográficos analizados:** ${fmt.int(totalAudiencia)} usuarios en total. `;
+      message += `El rango de edad principal es **${edadPrincipal.edad}** con ${fmt.int(edadPrincipal.total)} usuarios. `;
+    }
+    
+    if (detalle.length > 0) {
+      message += `📈 **Posts analizados:** ${detalle.length} publicaciones. `;
+      const totalAlcance = sum(detalle.map(r => num(r.Alcance || r.alcance)));
+      const totalLikes = sum(detalle.map(r => num(r.Likes || r.likes)));
+      message += `Alcance total: ${fmt.int(totalAlcance)}, Likes totales: ${fmt.int(totalLikes)}. `;
+    }
+    
+    if (resumen.length > 0) {
+      message += `📋 **Resumen por tipos:** ${resumen.length} categorías analizadas. `;
+    }
+    
+    if (!message) {
+      message = '✅ Consulta procesada correctamente. Revisa los datos en las tablas y gráficos abajo.';
+    }
+  }
+  
+  els.responseMessage.innerHTML = `
+    <div class="message-header">
+      <strong>Consulta:</strong> "${query}"
+    </div>
+    <div class="message-body">
+      ${message.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')}
+    </div>
+    <div class="message-footer">
+      <small>Respuesta generada el ${new Date().toLocaleString('es-ES')}</small>
+    </div>
+  `;
+  
+  els.responseCard.hidden = false;
 }
 
 // Debug helpers
@@ -208,18 +282,179 @@ function renderDetalleTable(rows) {
   });
 }
 
+// Nueva función para renderizar tabla demográfica
+function renderDemographicsTable(rows) {
+  if (!els.tDemograficos) return;
+  
+  els.tDemograficos.innerHTML = '';
+  const totalGeneral = sum(rows.map(r => num(r.total)));
+  
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    const total = num(r.total);
+    const percentage = totalGeneral > 0 ? (total / totalGeneral) * 100 : 0;
+    
+    tr.innerHTML = `
+      <td>${fmt.int(r.row_number || '')}</td>
+      <td><strong>${esc(r.edad || '')}</strong></td>
+      <td>${fmt.int(r.m)}</td>
+      <td>${fmt.int(r.f)}</td>
+      <td>${fmt.int(r.u)}</td>
+      <td><strong>${fmt.int(total)}</strong></td>
+      <td>${fmt.dec(percentage, 1)}%</td>
+    `;
+    els.tDemograficos.appendChild(tr);
+  });
+  
+  // Agregar fila de totales
+  const totalRow = document.createElement('tr');
+  totalRow.className = 'total-row';
+  const totalM = sum(rows.map(r => num(r.m)));
+  const totalF = sum(rows.map(r => num(r.f)));
+  const totalU = sum(rows.map(r => num(r.u)));
+  
+  totalRow.innerHTML = `
+    <td colspan="2"><strong>TOTAL</strong></td>
+    <td><strong>${fmt.int(totalM)}</strong></td>
+    <td><strong>${fmt.int(totalF)}</strong></td>
+    <td><strong>${fmt.int(totalU)}</strong></td>
+    <td><strong>${fmt.int(totalGeneral)}</strong></td>
+    <td><strong>100.0%</strong></td>
+  `;
+  els.tDemograficos.appendChild(totalRow);
+  
+  els.demographicsTableCard.hidden = false;
+}
+
 function ensureCharts() {
   const ctxBar = document.getElementById('chart-alcance-tipo');
   const ctxLine = document.getElementById('chart-evolucion');
+  const ctxDemo = document.getElementById('chart-demograficos');
+  
   if (charts.alcanceTipo) charts.alcanceTipo.destroy();
   if (charts.evolucion) charts.evolucion.destroy();
-  charts.alcanceTipo = new Chart(ctxBar, { type: 'bar', data: { labels: [], datasets: [{ label: 'Alcance', data: [], backgroundColor: '#2f7af8' }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { ticks: { callback: v => v.toLocaleString('es-ES') }}}}});
-  charts.evolucion = new Chart(ctxLine, { type: 'line', data: { labels: [], datasets: [{ label: 'Alcance', data: [], borderColor: '#2f7af8', backgroundColor: 'rgba(47,122,248,0.25)', fill: true, tension: 0.35 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { ticks: { callback: v => v.toLocaleString('es-ES') }}}}});
+  if (charts.demograficos) charts.demograficos.destroy();
+  
+  // Chart 1: Alcance por tipo
+  charts.alcanceTipo = new Chart(ctxBar, { 
+    type: 'bar', 
+    data: { 
+      labels: [], 
+      datasets: [{ 
+        label: 'Alcance', 
+        data: [], 
+        backgroundColor: '#2f7af8' 
+      }] 
+    }, 
+    options: { 
+      responsive: true, 
+      maintainAspectRatio: false, 
+      scales: { 
+        y: { 
+          ticks: { 
+            callback: v => v.toLocaleString('es-ES') 
+          }
+        }
+      }
+    }
+  });
+  
+  // Chart 2: Evolución temporal
+  charts.evolucion = new Chart(ctxLine, { 
+    type: 'line', 
+    data: { 
+      labels: [], 
+      datasets: [{ 
+        label: 'Alcance', 
+        data: [], 
+        borderColor: '#2f7af8', 
+        backgroundColor: 'rgba(47,122,248,0.25)', 
+        fill: true, 
+        tension: 0.35 
+      }] 
+    }, 
+    options: { 
+      responsive: true, 
+      maintainAspectRatio: false, 
+      scales: { 
+        y: { 
+          ticks: { 
+            callback: v => v.toLocaleString('es-ES') 
+          }
+        }
+      }
+    }
+  });
+  
+  // Chart 3: Demográficos
+  if (ctxDemo) {
+    charts.demograficos = new Chart(ctxDemo, {
+      type: 'bar',
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: 'Masculino',
+            data: [],
+            backgroundColor: '#3b82f6',
+            borderColor: '#1d4ed8',
+            borderWidth: 1
+          },
+          {
+            label: 'Femenino',
+            data: [],
+            backgroundColor: '#f59e0b',
+            borderColor: '#d97706',
+            borderWidth: 1
+          },
+          {
+            label: 'No especificado',
+            data: [],
+            backgroundColor: '#6b7280',
+            borderColor: '#4b5563',
+            borderWidth: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            stacked: true,
+          },
+          y: {
+            stacked: true,
+            ticks: {
+              callback: v => v.toLocaleString('es-ES')
+            }
+          }
+        },
+        plugins: {
+          legend: {
+            position: 'top',
+          },
+          tooltip: {
+            callbacks: {
+              footer: function(tooltipItems) {
+                let total = 0;
+                tooltipItems.forEach(function(tooltipItem) {
+                  total += tooltipItem.parsed.y;
+                });
+                return 'Total: ' + total.toLocaleString('es-ES');
+              }
+            }
+          }
+        }
+      }
+    });
+  }
 }
 
 function renderCharts(payload) {
   const resumen = toArray(payload?.resumen_tipo);
   const detalle = toArray(payload?.post_detalle);
+  const demograficos = toArray(payload?.datos_demograficos);
 
   // Bar: alcance por tipo (from resumen)
   const labelsBar = resumen.map(r => r.tipo || r.Tipo || '—');
@@ -236,15 +471,62 @@ function renderCharts(payload) {
   charts.evolucion.data.datasets[0].data = vals;
   charts.evolucion.update();
 
+  // Demographics chart
+  if (demograficos.length > 0 && charts.demograficos) {
+    const ageLabels = demograficos.map(d => d.edad || '');
+    const maleData = demograficos.map(d => num(d.m));
+    const femaleData = demograficos.map(d => num(d.f));
+    const unspecifiedData = demograficos.map(d => num(d.u));
+    
+    charts.demograficos.data.labels = ageLabels;
+    charts.demograficos.data.datasets[0].data = maleData;
+    charts.demograficos.data.datasets[1].data = femaleData;
+    charts.demograficos.data.datasets[2].data = unspecifiedData;
+    charts.demograficos.update();
+    
+    els.demographicsChartCard.hidden = false;
+  }
+
   document.getElementById('charts-section').hidden = false;
 }
 
 function renderTables(payload) {
   const resumen = toArray(payload?.resumen_tipo);
   const detalle = toArray(payload?.post_detalle);
+  const demograficos = toArray(payload?.datos_demograficos);
+  
   renderResumenTable(resumen);
   renderDetalleTable(detalle);
-  document.getElementById('tables-section').hidden = !(resumen.length || detalle.length);
+  
+  // Render demographics table if data exists
+  if (demograficos.length > 0) {
+    renderDemographicsTable(demograficos);
+  }
+  
+  document.getElementById('tables-section').hidden = !(resumen.length || detalle.length || demograficos.length);
+}
+
+// Card toggle handlers
+function wireCardToggles() {
+  // Response card toggle
+  if (els.toggleResponse) {
+    els.toggleResponse.addEventListener('click', () => {
+      const body = els.responseCard.querySelector('.card-body');
+      const isCollapsed = body.style.display === 'none';
+      body.style.display = isCollapsed ? '' : 'none';
+      els.toggleResponse.textContent = isCollapsed ? 'Minimizar' : 'Expandir';
+    });
+  }
+  
+  // Image card toggle (future)
+  if (els.toggleImages) {
+    els.toggleImages.addEventListener('click', () => {
+      const body = els.imageCard.querySelector('.card-body');
+      const isCollapsed = body.style.display === 'none';
+      body.style.display = isCollapsed ? '' : 'none';
+      els.toggleImages.textContent = isCollapsed ? 'Minimizar' : 'Expandir';
+    });
+  }
 }
 
 // Helpers
@@ -266,42 +548,74 @@ function normalizePayload(data) {
     if (obj.item && typeof obj.item === 'object' && typeof obj.item.json === 'object') {
       obj = obj.item.json;
     }
+    // Handle processed_data wrapper from the updated JS node
+    if (obj.processed_data && typeof obj.processed_data === 'object') {
+      obj = obj.processed_data;
+    }
   }
+  
   // Ensure arrays exist
   const resumen = toArray(obj.resumen_tipo);
   const detalle = toArray(obj.post_detalle);
-  return { resumen_tipo: resumen, post_detalle: detalle };
+  const demograficos = toArray(obj.datos_demograficos);
+  
+  return { 
+    resumen_tipo: resumen, 
+    post_detalle: detalle, 
+    datos_demograficos: demograficos,
+    message: obj.message,
+    type: obj.type,
+    _metadata: obj._metadata
+  };
 }
 
 async function submitQuery(q) {
   const query = (q ?? els.input.value ?? '').trim();
   if (!query) return;
+  
+  // Reset UI state
+  els.responseCard.hidden = true;
+  els.imageCard.hidden = true;
+  els.demographicsChartCard.hidden = true;
+  els.demographicsTableCard.hidden = true;
+  
   setStatus('Consultando…', 'ok');
   setLoading(true);
+  
   try {
     // Always show a static local sample for validation
-    const localSample = [ { my_field_1: 'value', my_field_2: 1 } ];
+    const localSample = [ 
+      { my_field_1: 'value', my_field_2: 1 },
+      { datos_demograficos: [{ edad: '18-24', m: 100, f: 200, u: 50, total: 350 }] }
+    ];
     const data = await callWebhook(query);
     showDebug(localSample, data);
 
     const payload = normalizePayload(data);
+    
+    // Show response message
+    showResponseMessage(payload, query);
+    
     // Basic schema detection
     const resumen = toArray(payload?.resumen_tipo);
     const detalle = toArray(payload?.post_detalle);
+    const demograficos = toArray(payload?.datos_demograficos);
 
-    if (!resumen.length && !detalle.length) {
+    if (!resumen.length && !detalle.length && !demograficos.length && !payload.message) {
       setStatus('No se encontraron datos para la consulta. Ajusta tu pregunta e inténtalo de nuevo.', 'warn');
     } else {
       setStatus('Consulta completada', 'ok');
     }
 
-    if (resumen.length || detalle.length) {
+    if (resumen.length || detalle.length || demograficos.length) {
       ensureCharts();
       renderKPIs(payload);
       renderCharts(payload);
       renderTables(payload);
     }
+    
     saveHistory(query);
+    
   } catch (err) {
     console.error(err);
     // Show error in debug panel as well
@@ -335,6 +649,8 @@ function init() {
   wireForm();
   wireSuggestions();
   wireHistoryClear();
+  wireCardToggles();
+  
   if (els.debugToggle && els.debugCard) {
     els.debugToggle.addEventListener('click', () => {
       const hidden = els.debugCard.getAttribute('data-collapsed') === 'true';
