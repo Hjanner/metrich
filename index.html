@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0a84ff" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="MetricH: Consulta y visualiza estadísticas de Instagram con lenguaje natural. Datos desde Google Sheets y backend en n8n." />
+  <meta name="robots" content="index,follow" />
+
+  <title>Metrich · Insights de Instagram</title>
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="./styles.css" />
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+  <script src="./app.js" type="module" defer></script>
+</head>
+<body>
+  <header class="app-header" role="banner">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">▦</span>
+        <h1 class="brand-title">MetricH</h1>
+      </div>
+      <p class="subtitle">Consulta v5 y visualiza estadísticas de Instagram con lenguaje natural</p>
+    </div>
+  </header>
+
+  <main class="container" id="main" role="main">
+    <!-- Query Section -->
+    <section class="card query" aria-labelledby="query-title">
+      <div class="query-inner">
+        <h2 id="query-title">Pregunta tus métricas</h2>
+        <form id="query-form" class="query-form" autocomplete="off">
+          <label class="sr-only" for="query-input">Escribe tu consulta</label>
+          <input id="query-input" name="query" type="text" inputmode="text" placeholder="Ej. ¿Cuál fue el post con más alcance en la última semana?" aria-describedby="query-help" required />
+          <button id="query-submit" type="submit" class="btn primary" aria-label="Enviar consulta">Consultar</button>
+        </form>
+        <p id="query-help" class="help">Usa lenguaje natural para preguntar sobre alcance, likes, comentarios, engagement, fechas y tipos de contenido.</p>
+
+        <div class="suggestions" aria-label="Sugerencias de consultas">
+          <button class="chip" data-suggest="¿Cuál fue el post con más alcance en la última semana?">Post con más alcance (7d)</button>
+          <button class="chip" data-suggest="Dame el promedio de likes por tipo de contenido en septiembre.">Promedio de likes por tipo (septiembre)</button>
+          <button class="chip" data-suggest="Muéstrame el engagement total de los reels del mes pasado.">Engagement total reels (último mes)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Status / Feedback -->
+    <section id="status" class="status" aria-live="polite" aria-atomic="true">
+      <div class="status-msg" id="status-msg" hidden></div>
+      <progress id="loading-bar" class="loading" value="0" max="100" hidden>cargando…</progress>
+    </section>
+
+    <!-- Debug Webhook Panel -->
+    <section class="card" id="debug-card" aria-labelledby="debug-title" hidden>
+      <header class="card-header">
+        <h2 id="debug-title">Debug Webhook</h2>
+        <button class="btn subtle" id="toggle-debug" title="Ocultar/Mostrar">Ocultar</button>
+      </header>
+      <div class="card-body">
+        <p class="help">Panel para validar la conexión: muestra un ejemplo local y la respuesta cruda del webhook.</p>
+        <div class="grid">
+          <article>
+            <h4>Ejemplo local (estático)</h4>
+            <pre class="code" id="debug-local" aria-label="Ejemplo local"></pre>
+          </article>
+          <article>
+            <h4>Respuesta del webhook</h4>
+            <pre class="code" id="debug-remote" aria-label="Respuesta remota"></pre>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="kpis" aria-label="Indicadores clave" id="kpi-cards" hidden>
+      <div class="kpi"><div class="kpi-label">Alcance</div><div class="kpi-value" id="kpi-alcance">—</div></div>
+      <div class="kpi"><div class="kpi-label">Likes</div><div class="kpi-value" id="kpi-likes">—</div></div>
+      <div class="kpi"><div class="kpi-label">Comentarios</div><div class="kpi-value" id="kpi-comentarios">—</div></div>
+      <div class="kpi"><div class="kpi-label">Engagement</div><div class="kpi-value" id="kpi-engagement">—</div></div>
+    </section>
+
+    <!-- Charts -->
+    <section class="grid" id="charts-section" hidden>
+      <article class="card">
+        <header class="card-header">
+          <h3>Alcance por tipo</h3>
+        </header>
+        <div class="card-body">
+          <canvas id="chart-alcance-tipo" height="220" aria-label="Gráfico de barras con alcance por tipo"></canvas>
+        </div>
+      </article>
+      <article class="card">
+        <header class="card-header">
+          <h3>Evolución temporal</h3>
+        </header>
+        <div class="card-body">
+          <canvas id="chart-evolucion" height="220" aria-label="Gráfico de líneas con evolución temporal"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <!-- Tables -->
+    <section class="" id="tables-section" hidden>
+      <article class="card">
+        <header class="card-header">
+          <h3>Resumen por tipo</h3>
+        </header>
+        <div class="card-body">
+          <div class="table-wrap" tabindex="0">
+            <table class="data" id="table-resumen" aria-describedby="resumen-caption">
+              <caption id="resumen-caption">Tabla de resumen agregada por tipo de contenido</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Count</th>
+                  <th scope="col">Total Alcance</th>
+                  <th scope="col">Total Likes</th>
+                  <th scope="col">Total Comentarios</th>
+                  <th scope="col">Total Shares</th>
+                  <th scope="col">Total Engagement</th>
+                  <th scope="col">Avg Alcance</th>
+                  <th scope="col">Avg Likes</th>
+                  <th scope="col">Avg Comentarios</th>
+                  <th scope="col">Avg Shares</th>
+                  <th scope="col">Avg Engagement</th>
+                  <th scope="col">Fecha Reporte</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <header class="card-header">
+          <h3>Detalle de posts</h3>
+        </header>
+        <div class="card-body">
+          <div class="table-wrap" tabindex="0">
+            <table class="data" id="table-detalle" aria-describedby="detalle-caption">
+              <caption id="detalle-caption">Tabla de posts individuales</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Alcance</th>
+                  <th scope="col">Likes</th>
+                  <th scope="col">Comentarios</th>
+                  <th scope="col">Shares</th>
+                  <th scope="col">Engagement</th>
+                  <th scope="col">Link</th>
+                  <th scope="col">ID</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- History -->
+    <section class="card" id="history" aria-labelledby="history-title">
+      <header class="card-header">
+        <h2 id="history-title">Consultas recientes</h2>
+        <button class="btn subtle" id="clear-history" title="Borrar historial">Borrar</button>
+      </header>
+      <div class="card-body">
+        <div class="history-list" id="history-list" role="list"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer" role="contentinfo">
+    <div class="container footer-inner">
+      <p>© <span id="year"></span> MetricH · Construido con Google Sheets + n8n</p>
+    </div>
+  </footer>
+
+  <!-- No-JS fallback -->
+  <noscript>
+    Por favor activa JavaScript para usar MetricH.
+  </noscript>
+</body>
+</html>
