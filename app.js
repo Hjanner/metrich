@@ -1,8 +1,8 @@
 // MetricH - app.js ACTUALIZADO
 // Frontend logic: query webhook, render KPIs, charts, tables, demographics, and history
 
-// const WEBHOOK_URL = "https://hahernan.app.n8n.cloud/webhook/metrich-produccion";
-const WEBHOOK_URL = "https://hahernan.app.n8n.cloud/webhook-test/metrich-produccion";
+const WEBHOOK_URL = "https://hahernan.app.n8n.cloud/webhook/metrichv2";
+// const WEBHOOK_URL = "https://hahernan.app.n8n.cloud/webhook-test/metrich-produccion";
 
 // const WEBHOOK_URL = "https://hahernan.app.n8n.cloud/webhook/26c1bbdf-d007-4784-a830-ad3ddaeb8a3d";
 // const WEBHOOK_URL = "https://hahernan.app.n8n.cloud/webhook-test/26c1bbdf-d007-4784-a830-ad3ddaeb8a3d";
