@@ -1,11 +1,7 @@
-/* MetricH - styles.css
-   Minimal, modern, responsive UI
-*/
-
 :root {
   --bg: #0b0c0f;
   --panel: #111318;
-  --elev: #161922;
+  --elev: #1f2a3d;
   --text: #e6e9ef;
   --muted: #a9b0bb;
   --accent: #2f7af8;
@@ -61,7 +57,12 @@ body {
 }
 .header-inner { display: grid; gap: 6px; padding: 16px 0; }
 .brand { display: inline-flex; align-items: center; gap: 10px; }
-.brand .logo { font-size: 22px; color: var(--accent); }
+.brand .logo {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  display: block;
+}
 .brand-title { font-size: 18px; margin: 0; letter-spacing: 0.4px; }
 .subtitle { margin: 0; color: var(--muted); font-size: 14px; }
 
@@ -149,7 +150,7 @@ body {
 .data a:hover { text-decoration: underline; }
 
 .history-list { display: flex; gap: 8px; flex-wrap: wrap; }
-.history-item { border: var(--border); background: color-mix(in oklab, var(--elev) 80%, transparent); border-radius: 999px; padding: 6px 10px; display: inline-flex; align-items: center; gap: 8px; }
+.history-item { border: var(--border); background: color-mix(in oklab, var(--bg-main) 80%, transparent); border-radius: 999px; padding: 6px 10px; display: inline-flex; align-items: center; gap: 8px; }
 .history-item button { border: none; background: transparent; color: var(--muted); cursor: pointer; }
 
 .app-footer { margin: 32px 0 40px; color: var(--muted); font-size: 13px; }
@@ -185,8 +186,8 @@ body {
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg-main: #0f172a;
-    --bg-card: #1e293b;
+    --bg-main: #020817;
+    --bg-card: #1f2a3d74;
     --text-primary: #f1f5f9;
     --text-secondary: #94a3b8;
     --border-color: #334155;
@@ -721,18 +722,18 @@ main {
   flex: 1;
   text-align: left;
   background: var(--bg-main);
-  border: 1px solid var(--border-color);
+  /* border: 1px solid var(--border-color); */
   border-radius: var(--radius);
   padding: 0.5rem 0.75rem;
   font-size: 0.9rem;
-  color: var(--text-primary);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: var(--transition);
 }
 
 .history-item button:first-child:hover {
   background: var(--bg-card);
-  border-color: var(--border-hover-color);
+  /* border-color: var(--border-hover-color); */
 }
 
 .history-item button:last-child {
