@@ -8,10 +8,6 @@
   ],
   "routes": [
     {
-      "src": "/(.*\\.(css|js|png|ico))",
-      "dest": "/$1"
-    },
-    {
       "src": "/(.*)",
       "dest": "/index.html"
     }
