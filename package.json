@@ -1,0 +1,14 @@
+{
+    "name": "metrich",
+    "version": "1.0.0",
+    "description": "MetricH: Consulta y visualiza estadísticas de Instagram con lenguaje natural",
+    "main": "index.html",
+    "scripts": {
+      "dev": "npx serve .",
+      "start": "npx serve .",
+      "build": "echo 'Static site - no build needed'"
+    },
+    "keywords": ["instagram", "analytics", "metrics", "dashboard"],
+    "author": "Hanner Hernandez",
+    "license": "MIT"
+  }
